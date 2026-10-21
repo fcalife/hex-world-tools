@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hex World Tools</title>
+<style>
+  :root { --bg: #11151c; --panel: #181e27; --fg: #dde3ea; --muted: #8b96a5; --line: #2a3340; --accent: #e8c547; }
+  * { box-sizing: border-box; }
+  body { margin: 0; display: flex; height: 100vh; font: 13px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  aside { width: 390px; overflow-y: auto; padding: 12px 14px; background: var(--panel); border-right: 1px solid var(--line); }
+  main { flex: 1; position: relative; min-width: 0; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
+  label { display: block; margin: 6px 0; }
+  select, input, button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 2px 2px; vertical-align: middle; }
+  td input[type=text] { width: 100%; }
+  td:first-child { width: 100%; }
+  td input[type=number] { width: 52px; }
+  td input[type=color] { width: 28px; padding: 0; height: 24px; }
+  #info { min-height: 2.8em; color: var(--muted); }
+  #draft { background: #3a3014; border: 1px solid var(--accent); border-radius: 4px; padding: 6px 8px; margin-bottom: 10px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (max-width: 700px) {
+    body { flex-direction: column-reverse; }
+    aside { width: auto; max-height: 45vh; border-right: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Hex World Tools</h1>
+  <div id="draft" hidden></div>
+  <label>Viewing as <select id="viewer"></select></label>
+  <div id="info">Hover a hex for details.</div>
+
+  <section id="gm" hidden>
+    <h2>Tools</h2>
+    <div class="row">
+      <label><input type="radio" name="mode" value="view" checked> Pan</label>
+      <label><input type="radio" name="mode" value="terrain"> Terrain</label>
+      <label><input type="radio" name="mode" value="territory"> Territory</label>
+    </div>
+    <label id="brush-label" hidden>Brush <select id="brush"></select></label>
+    <label>Show vision of <select id="overlay"></select></label>
+
+    <h2>Nations</h2>
+    <table id="nations"></table>
+    <div class="row"><input id="new-nation" placeholder="New nation name"><button id="add-nation">Add</button></div>
+
+    <h2>Users</h2>
+    <p class="muted">Tags are comma-separated. A nation's info is tagged with its id; <code>*</code> sees everything.</p>
+    <table id="users"></table>
+    <div class="row"><input id="new-user" placeholder="New user name"><button id="add-user">Add</button></div>
+
+    <h2>Save</h2>
+    <p class="muted">Edits are kept as a draft in this browser. Export, replace the files in <code>data/</code>, and commit to publish.</p>
+    <div class="row"><button id="export">Export map.json + world.json</button><button id="discard">Discard draft</button></div>
+  </section>
+</aside>
+<main><canvas id="map"></canvas></main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
