@@ -325,9 +325,9 @@ $('roll-form').onsubmit = whileBusy($('roll'), async () => {
   // Actions are always d100, so other dice are side rolls that don't use up a turn.
   if (!state.initiative.order.length || f.sides !== 100) return;
   if (entry !== null) state.initiative.turns[entry] = { ...turn, total };
-  goTo(nextUp(), true);
-  if (matchMedia('(pointer: fine)').matches) $('action').focus();
-  // The form now belongs to someone else, so a stray double click must not roll for them.
+  save();
+  renderTurns();
+  // Whoever rolled stays selected, settings and all, so a stray double click must not roll for them again.
   await new Promise((done) => setTimeout(done, 600));
 });
 
@@ -364,8 +364,7 @@ $('fewer').onclick = () => addDice(-1);
 $('more').onclick = () => addDice(1);
 
 // Leftover modifiers from the previous roller are an easy mistake, so changing who rolls clears them.
-// With `keepResult`, the last roll stays on screen until the form is edited.
-function resetForm({ action = '', stat = '', mod = 0, dice = 0, dc = null } = {}, keepResult = false) {
+function resetForm({ action = '', stat = '', mod = 0, dice = 0, dc = null } = {}) {
   $('action').value = action;
   lastAction = R.findAction(ACTIONS, action);
   $('action-pick').value = lastAction?.name ?? '';
@@ -376,7 +375,7 @@ function resetForm({ action = '', stat = '', mod = 0, dice = 0, dc = null } = {}
   renderStats();
   const radio = document.querySelector(`[name=stat][value="${stat}"]`);
   if (radio) radio.checked = true;
-  if (keepResult) renderMode(); else forecast();
+  forecast();
 }
 
 // ---- initiative ----
@@ -460,13 +459,13 @@ let current = null;
 const nextUp = () => { const i = state.initiative.turns.indexOf(null); return i < 0 ? null : i; };
 
 // Puts an entry in the dice form. Entries that already went get their last roll's settings back.
-function goTo(index, keepResult = false) {
+function goTo(index) {
   const { turns } = state.initiative;
   current = index;
   save();
   if (index === null) $('who').value = '';
   renderWho();
-  resetForm(turns[index] ?? {}, keepResult);
+  resetForm(turns[index] ?? {});
   renderTurns();
 }
 
@@ -474,10 +473,10 @@ function renderTurns() {
   const { order, turns, round } = state.initiative, next = nextUp();
   $('turns').hidden = $('order').hidden = !order.length;
   const heading = current !== null ? esc(order[current]) : next === null ? 'Everyone has gone' : esc(whoName() || 'Anyone');
-  const status = [round && `Round ${round}`, current !== null ? (turns[current] ? 'rolling again' : `turn ${current + 1} of ${order.length}`) : next === null ? '' : 'outside the order'];
+  const status = [round && `Round ${round}`, current !== null ? `turn ${current + 1} of ${order.length}` : next === null ? '' : 'outside the order'];
   $('turns').innerHTML = `<h2>${heading} <span class="muted">${status.filter(Boolean).join(', ')}</span></h2>
     <button class="quiet" data-clear>Clear order</button>
-    ${current !== null && !turns[current] ? '<button data-skip>Skip</button>' : ''}
+    ${current !== null && !turns[current] ? '<button data-skip>Skip</button>' : next !== null ? '<button class="primary" data-next>Next action</button>' : ''}
     <button data-finish${next === null ? ' class="primary"' : ''}>Finish Round</button>`;
   $('order').innerHTML = order.map((n, i) => `<li><button data-turn="${i}" class="${turns[i] ? 'done' : ''}"${i === current ? ' aria-current="step"' : ''}>
     <span>${i + 1}</span><span>${esc(n)}</span><strong>${turns[i] ? turns[i].total ?? 'skipped' : ''}</strong></button></li>`).join('');
@@ -510,6 +509,10 @@ $('turns').onclick = $('order').onclick = (e) => {
   if (button.hasAttribute('data-skip')) {
     s.turns[current] = { total: null };
     goTo(nextUp());
+  }
+  if (button.hasAttribute('data-next')) {
+    goTo(nextUp());
+    if (matchMedia('(pointer: fine)').matches) $('action').focus();
   }
   if (button.hasAttribute('data-clear') && confirm('Clear the initiative order without saving a log file?')) {
     s.order = [];

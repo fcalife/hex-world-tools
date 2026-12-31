@@ -2,7 +2,7 @@
 
 A static page that helps run the map game. No build step, no backend, no logins.
 
-- **Initiative**: puts the Round's participants in random order, then tracks the turns on the Dice tab, moving on after each d100 roll. Finishing the Round downloads its log as a text file.
+- **Initiative**: puts the Round's participants in random order, then tracks the turns on the Dice tab. Whoever rolled stays selected until the GM picks a name or presses Next action. Finishing the Round downloads its log as a text file.
 - **Dice**: d100 rolls with Stats, Best of / Worst of, Nat 1 cancelling, DCs, EXP and Cycle Points. Picking a Common Action shows its outcome table and the rolled result.
 - **Notables**: rolls retirement, death and Magnum Opus for every Notable, then updates the lists for the next Round.
 - **Population**: weighted random Population Actions.
