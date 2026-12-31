@@ -1,11 +1,25 @@
-# Hex World Tools
+# Map Game Tools
 
-A static site for running the hex-map game. It has no backend: game state is stored in `data/*.json` and published with git.
+A static page that helps run the map game. No build step, no backend, no logins.
 
-- `data/map.json`: the hex grid and terrain, one string per row with one letter per hex. `w` is water.
-- `data/world.json`: nations (territory, range, seafaring) and users (tags).
-- `src/hex.js`: grid math and the diplomatic-range search.
-- `tools/digitize.py`: a one-off script that built `map.json` from `data/map-source.webp`.
+- **Dice**: d100 rolls with Stats, Best of / Worst of, DCs, EXP and Cycle Points. Picking a Common Action shows its outcome table and the rolled result.
+- **Notables**: rolls retirement, death and Magnum Opus for every Notable, then updates the lists for the next Round.
+- **Population**: weighted random Population Actions.
+- **Trade**: extraction shares, route cuts and joins, and embargoes.
+- **Roster**: optional bonuses that fill in the dice form, plus backup export and import.
+
+Everything is saved in the browser that entered it (`localStorage`). Use Export and Import on the Roster tab to back it up or move it.
+
+## Randomness
+
+`src/rng.js` fetches true random numbers from [random.org](https://www.random.org) in batches. If random.org can't be reached or the daily quota runs out, it uses the browser's cryptographic generator and marks those rolls in the history.
+
+## Code
+
+- `src/rules.js`: the rulebook tables and formulas. Change rules here.
+- `src/actions.js`: the Common Action outcome tables. Edit outcomes here.
+- `src/rng.js`: the random source.
+- `src/app.js`: the page.
 
 ## Run
 
@@ -15,12 +29,6 @@ npm run dev
 
 Then open http://localhost:8000. Run the tests with `npm test`.
 
-## GM workflow
+Pushes to `main` deploy to https://hexworld.vercel.app through Vercel.
 
-1. Choose **GM** under "Viewing as".
-2. Paint terrain or territory, and edit nations and users. Edits are saved as a draft in your browser.
-3. Click **Export**. Replace `data/map.json` and `data/world.json` with the exported files, then commit and push.
-
-## Access
-
-Access is based on the honor code. Each user has tags: a nation's information is tagged with its id, `public` is everyone's, and `*` is the GM. Players open the site with `?as=<user-id>`, or pick themselves from the dropdown.
+The hex-map tool from the previous game is in the git history, up to commit `b01a7ad`.

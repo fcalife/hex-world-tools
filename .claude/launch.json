@@ -6,6 +6,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "8000"],
       "port": 8000
+    },
+    {
+      "name": "eleicoes-2026",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8026", "--directory", "C:/Users/Felipe ERAC/Desktop/projects/eleicoes-2026/docs"],
+      "port": 8026
     }
   ]
 }

@@ -3,69 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hex World Tools</title>
-<style>
-  :root { --bg: #11151c; --panel: #181e27; --fg: #dde3ea; --muted: #8b96a5; --line: #2a3340; --accent: #e8c547; }
-  * { box-sizing: border-box; }
-  body { margin: 0; display: flex; height: 100vh; font: 13px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-  aside { width: 390px; overflow-y: auto; padding: 12px 14px; background: var(--panel); border-right: 1px solid var(--line); }
-  main { flex: 1; position: relative; min-width: 0; }
-  canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-  h1 { font-size: 16px; margin: 0 0 12px; }
-  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
-  label { display: block; margin: 6px 0; }
-  select, input, button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
-  button { cursor: pointer; }
-  button:hover { border-color: var(--accent); }
-  table { width: 100%; border-collapse: collapse; }
-  td { padding: 2px 2px; vertical-align: middle; }
-  td input[type=text] { width: 100%; }
-  td:first-child { width: 100%; }
-  td input[type=number] { width: 52px; }
-  td input[type=color] { width: 28px; padding: 0; height: 24px; }
-  #info { min-height: 2.8em; color: var(--muted); }
-  #draft { background: #3a3014; border: 1px solid var(--accent); border-radius: 4px; padding: 6px 8px; margin-bottom: 10px; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .muted { color: var(--muted); }
-  [hidden] { display: none !important; }
-  @media (max-width: 700px) {
-    body { flex-direction: column-reverse; }
-    aside { width: auto; max-height: 45vh; border-right: 0; border-top: 1px solid var(--line); }
-  }
-</style>
+<title>Map Game Tools</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1l6 3.5v7L8 15l-6-3.5v-7z' fill='%23ff8a5c'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<aside>
-  <h1>Hex World Tools</h1>
-  <div id="draft" hidden></div>
-  <label>Viewing as <select id="viewer"></select></label>
-  <div id="info">Hover a hex for details.</div>
+<header>
+  <h1>Map Game Tools</h1>
+  <nav aria-label="Tools">
+    <a href="#dice">Dice</a>
+    <a href="#notables">Notables</a>
+    <a href="#population">Population</a>
+    <a href="#trade">Trade</a>
+    <a href="#roster">Roster</a>
+  </nav>
+  <p id="rng" role="status">Connecting to random.org…</p>
+</header>
 
-  <section id="gm" hidden>
-    <h2>Tools</h2>
-    <div class="row">
-      <label><input type="radio" name="mode" value="view" checked> Pan</label>
-      <label><input type="radio" name="mode" value="terrain"> Terrain</label>
-      <label><input type="radio" name="mode" value="territory"> Territory</label>
-    </div>
-    <label id="brush-label" hidden>Brush <select id="brush"></select></label>
-    <label>Show vision of <select id="overlay"></select></label>
+<div class="layout">
+<main>
+  <p id="storage-error" class="error" role="alert" hidden>This browser isn't saving changes. Export a backup from Roster before you close the page.</p>
 
-    <h2>Nations</h2>
-    <table id="nations"></table>
-    <div class="row"><input id="new-nation" placeholder="New nation name"><button id="add-nation">Add</button></div>
-
-    <h2>Users</h2>
-    <p class="muted">Tags are comma-separated. A nation's info is tagged with its id; <code>*</code> sees everything.</p>
-    <table id="users"></table>
-    <div class="row"><input id="new-user" placeholder="New user name"><button id="add-user">Add</button></div>
-
-    <h2>Save</h2>
-    <p class="muted">Edits are kept as a draft in this browser. Export, replace the files in <code>data/</code>, and commit to publish.</p>
-    <div class="row"><button id="export">Export map.json + world.json</button><button id="discard">Discard draft</button></div>
+  <section data-tab="dice">
+    <h2>Roll dice</h2>
+    <form id="roll-form" autocomplete="off">
+      <div class="fields wide">
+        <label>Rolling for <select id="who"></select></label>
+        <label>Action <input id="action" list="action-names" placeholder="Pick one, or type your own"></label>
+        <datalist id="action-names"></datalist>
+      </div>
+      <fieldset id="stats"><legend>Stat</legend><div id="stat-options" class="chips"></div></fieldset>
+      <div class="fields">
+        <label>Modifier <input id="mod" type="number" step="1" value="0"></label>
+        <div class="field"><span id="extra-label">Dice</span>
+          <div class="stepper" role="group" aria-labelledby="extra-label">
+            <button type="button" id="fewer" aria-label="One die fewer">−</button>
+            <output id="mode"></output>
+            <button type="button" id="more" aria-label="One die more">+</button>
+          </div>
+        </div>
+        <label>Die <select id="sides"><option value="100">d100</option><option value="20">d20</option><option value="12">d12</option><option value="10">d10</option><option value="8">d8</option><option value="6">d6</option><option value="4">d4</option><option value="3">d3</option></select></label>
+        <label>DC <input id="dc" type="number" step="1" placeholder="None"></label>
+      </div>
+      <div id="track" aria-hidden="true"></div>
+      <div class="outcome">
+        <button class="primary" id="roll">Roll</button>
+        <div id="result" aria-live="polite"></div>
+      </div>
+    </form>
+    <div id="action-table"></div>
   </section>
+
+  <section data-tab="notables" hidden>
+    <h2>Notables</h2>
+    <p class="hint">One per line: <code>name, age, life expectancy, stat bonus, Magnum Opus</code>. For example, <code>Mira Voss, 20, 80, +5, 0/100</code>. Rows pasted from a spreadsheet work too. New Notables start at age 20. Leave out the last two for Low Complexity.</p>
+    <div class="actions"><button class="primary" id="roll-notables">Roll for every Notable</button></div>
+    <p id="notables-error" class="error" role="alert"></p>
+    <div id="notables-results"></div>
+    <div id="notables-lists" class="lists"></div>
+  </section>
+
+  <section data-tab="population" hidden>
+    <h2>Population Actions</h2>
+    <p class="hint">One per line: <code>action, weight</code>. An action with weight 3 comes up three times as often as one with weight 1. The weight is optional.</p>
+    <div class="actions"><button class="primary" id="pick-all">Pick for everyone</button></div>
+    <div id="population-lists" class="lists"></div>
+  </section>
+
+  <section data-tab="trade" hidden>
+    <h2>Trade Routes</h2>
+    <p class="hint">List each route's nodes in order, one per line: <code>node, owner, level</code>.</p>
+    <div id="routes" class="lists"></div>
+    <div class="actions"><button id="add-route">Add route</button></div>
+    <div id="trade-summary"></div>
+  </section>
+
+  <section data-tab="roster" hidden>
+    <h2>Roster</h2>
+    <p class="hint">Optional. Characters and nations added here fill in their own bonuses on the Dice tab. A Stat's extra dice are the Best of dice it has earned: 2 means Best of 3.</p>
+    <div id="roster-list" class="lists"></div>
+    <div class="actions"><button id="add-character">Add character or nation</button></div>
+    <h3>Backup</h3>
+    <p class="hint">Everything is saved in this browser only. Export a file to keep a backup or hand it to another GM.</p>
+    <div class="actions">
+      <button id="export">Export</button>
+      <button id="import">Import</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+
+<aside aria-labelledby="history-title">
+  <div class="aside-head"><h2 id="history-title">History</h2><button id="clear-log">Clear</button></div>
+  <ol id="log"></ol>
 </aside>
-<main><canvas id="map"></canvas></main>
+</div>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>
