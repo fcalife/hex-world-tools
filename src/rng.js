@@ -45,3 +45,15 @@ export async function rollDie(sides) {
     if (v < SPAN - (SPAN % sides)) return { value: (v % sides) + 1, real };
   }
 }
+
+// Puts a list in random order (Fisher-Yates). Every order is equally likely.
+export async function shuffle(items) {
+  const out = [...items];
+  let allReal = true;
+  for (let i = out.length - 1; i > 0; i--) {
+    const { value, real } = await rollDie(i + 1);
+    allReal &&= real;
+    [out[i], out[value - 1]] = [out[value - 1], out[i]];
+  }
+  return { items: out, real: allReal };
+}

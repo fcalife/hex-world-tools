@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from './rules.js';
-import { rollDie } from './rng.js';
+import { rollDie, shuffle } from './rng.js';
 import { ACTIONS } from './actions.js';
 
 test('dice penalties turn into Worst of', () => {
@@ -10,16 +10,54 @@ test('dice penalties turn into Worst of', () => {
   assert.equal(R.keep([12, 78], -1), 12);
 });
 
-test('chance of meeting a DC matches brute force', () => {
-  const brute = (extra, mod, dc) => {
-    let hits = 0;
-    for (let a = 1; a <= 100; a++) for (let b = 1; b <= 100; b++) if (R.keep([a, b], extra) + mod >= dc) hits++;
-    return hits / 10000;
-  };
-  assert.ok(Math.abs(R.chance(100, 1, 15, 60) - brute(1, 15, 60)) < 1e-9);
-  assert.ok(Math.abs(R.chance(100, -1, -10, 40) - brute(-1, -10, 40)) < 1e-9);
-  assert.equal(R.chance(100, 0, 0, 211), 0);
-  assert.equal(R.chance(100, 0, 20, 5), 1);
+test('each Nat 1 cancels the highest other die', () => {
+  const kept = (values, extra = values.length - 1) => R.resolve(values, extra, 100).kept;
+  assert.equal(kept([1, 70, 90]), 70);
+  assert.equal(kept([1, 1, 3, 50, 100]), 3);
+  assert.equal(kept([100, 1, 100]), 100);
+  assert.equal(kept([1, 50, 100]), 50);
+  assert.equal(kept([12, 70, 90]), 90);
+  assert.equal(kept([1, 70]), 1);
+  assert.equal(kept([1, 1, 100]), 1);
+  assert.equal(kept([1, 1]), 1);
+  assert.deepEqual(R.resolve([90, 1, 90], 2, 100), { paradox: false, kept: 90, keptIndex: 2, cancelled: [0] });
+  assert.equal(kept([1, 70, 90], -2), 1); // Worst of is unchanged
+  assert.equal(R.resolve([1, 5, 10], 2, 10).kept, 10); // only d100 has Nat 1 rules
+});
+
+test('critical paradox', () => {
+  const paradox = (values, extra = values.length - 1) => R.resolve(values, extra, 100).paradox;
+  assert.ok(paradox([1, 100]) && paradox([100, 1, 1, 100]) && paradox([1, 100], -1));
+  assert.ok(!paradox([1, 100, 50]) && !paradox([1, 1, 100]) && !paradox([1]) && !paradox([100, 100]));
+});
+
+test('odds match every possible roll', () => {
+  for (const [count, extra] of [[1, 0], [2, 1], [3, 2], [2, -1]]) {
+    const hits = Array(101).fill(0), total = 100 ** count;
+    let paradoxes = 0;
+    for (let n = 0; n < total; n++) {
+      const values = Array.from({ length: count }, (_, i) => (Math.floor(n / 100 ** i) % 100) + 1);
+      const r = R.resolve(values, extra, 100);
+      if (r.paradox) paradoxes++; else hits[r.kept]++;
+    }
+    const { p, paradox } = R.distribution(100, extra);
+    p.forEach((c, v) => assert.ok(Math.abs(c - hits[v] / total) < 1e-9, `${count} dice, ${v}`));
+    assert.ok(Math.abs(paradox - paradoxes / total) < 1e-9);
+  }
+  for (const extra of [3, 4, 9, 11]) {
+    const { p, paradox } = R.distribution(100, extra);
+    assert.ok(Math.abs(p.reduce((a, b) => a + b) + paradox - 1) < 1e-9);
+  }
+});
+
+test('the DC has to be beaten', () => {
+  assert.ok(!R.succeeds(50, 10, 60, 100) && R.succeeds(51, 10, 60, 100));
+  assert.ok(R.succeeds(100, 0, 211, 100) && !R.succeeds(1, 50, 20, 100));
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  near(R.chance(100, 0, 0, 60), 0.4);
+  near(R.chance(100, 0, 0, 211), 0.01);
+  near(R.chance(100, 0, 20, 5), 0.99);
+  near(R.chance(10, 0, 0, 5), 0.5);
 });
 
 test('EXP table', () => {
@@ -46,7 +84,10 @@ test('every action table covers every roll', () => {
     for (const n of [1, 100]) hit.add(R.outcomeRow(rows, n, 50));
     assert.equal(hit.size, rows.length, `${name}: unreachable row`);
     for (const [, text] of rows) assert.ok(text && !text.includes('['  + 'Action'), name);
-    for (const extra of [0, 2, -1]) assert.ok(Math.abs(R.rowChances(rows, extra, 15).reduce((a, b) => a + b) - 1) < 1e-9);
+    for (const extra of [0, 1, 2, -1]) {
+      const { chances, paradox } = R.rowChances(rows, extra, 15);
+      assert.ok(Math.abs(chances.reduce((a, b) => a + b) + paradox - 1) < 1e-9);
+    }
   }
 });
 
@@ -62,7 +103,7 @@ test('action outcomes', () => {
   assert.equal(at('Found/Reform/Schism Religion', 95, 110).split('\n')[1], '(81-100: Fully Schism or Reform an existing religion or found a new one)');
   assert.match(at('Rob Trade Route', 100, 120), /\(≥ 101: You steal 100%/);
   const { rows } = R.findAction(ACTIONS, 'Colonisation');
-  const chances = R.rowChances(rows, 0, 0).map((c) => Math.round(c * 100));
+  const chances = R.rowChances(rows, 0, 0).chances.map((c) => Math.round(c * 100));
   assert.deepEqual(chances, [1, 0, 19, 20, 20, 20, 19, 0, 1]);
 });
 
@@ -132,6 +173,27 @@ test('dice use random.org, skip biased values, and fall back when it fails', asy
       const { value, real } = await rollDie(6);
       assert.ok(!real && value >= 1 && value <= 6);
     }
+  } finally {
+    globalThis.fetch = fetch;
+    console.warn = warn;
+  }
+});
+
+test('initiative orders are equally likely', async () => {
+  const { fetch } = globalThis, { warn } = console;
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  console.warn = () => {};
+  try {
+    const names = ['A', 'B', 'C'], seen = {};
+    for (let i = 0; i < 6000; i++) {
+      const order = (await shuffle(names)).items.join('');
+      seen[order] = (seen[order] ?? 0) + 1;
+    }
+    assert.deepEqual(names, ['A', 'B', 'C']);
+    assert.equal(Object.keys(seen).length, 6);
+    // 1000 expected each, standard deviation about 29
+    for (const n of Object.values(seen)) assert.ok(Math.abs(n - 1000) < 200, JSON.stringify(seen));
+    assert.deepEqual((await shuffle([])).items, []);
   } finally {
     globalThis.fetch = fetch;
     console.warn = warn;

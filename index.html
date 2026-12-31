@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Map Game Tools</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1l6 3.5v7L8 15l-6-3.5v-7z' fill='%23ff8a5c'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1l6 3.5v7L8 15l-6-3.5v-7z' fill='%235b9bea'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <h1>Map Game Tools</h1>
   <nav aria-label="Tools">
+    <a href="#initiative">Initiative</a>
     <a href="#dice">Dice</a>
     <a href="#notables">Notables</a>
     <a href="#population">Population</a>
@@ -29,15 +30,19 @@
 
   <section data-tab="dice">
     <h2>Roll dice</h2>
+    <div id="turns" hidden></div>
+    <div class="play">
+    <ol id="order" aria-label="Initiative order" hidden></ol>
+    <div class="roller">
     <form id="roll-form" autocomplete="off">
-      <div class="fields wide">
+      <div class="fields">
         <label>Rolling for <select id="who"></select></label>
-        <label>Action <input id="action" list="action-names" placeholder="Pick one, or type your own"></label>
-        <datalist id="action-names"></datalist>
+        <div class="field"><label for="action">Action</label>
+          <div class="combo"><select id="action-pick" aria-label="Pick a built-in action"></select><input id="action" placeholder="Type your own, or pick one"></div>
+        </div>
       </div>
       <fieldset id="stats"><legend>Stat</legend><div id="stat-options" class="chips"></div></fieldset>
-      <div class="fields">
-        <label>Modifier <input id="mod" type="number" step="1" value="0"></label>
+      <div class="numbers">
         <div class="field"><span id="extra-label">Dice</span>
           <div class="stepper" role="group" aria-labelledby="extra-label">
             <button type="button" id="fewer" aria-label="One die fewer">−</button>
@@ -45,16 +50,37 @@
             <button type="button" id="more" aria-label="One die more">+</button>
           </div>
         </div>
-        <label>Die <select id="sides"><option value="100">d100</option><option value="20">d20</option><option value="12">d12</option><option value="10">d10</option><option value="8">d8</option><option value="6">d6</option><option value="4">d4</option><option value="3">d3</option></select></label>
-        <label>DC <input id="dc" type="number" step="1" placeholder="None"></label>
+        <label>Modifier <input id="mod" type="number" step="1" value="0"></label>
+        <label class="dc">DC (optional) <input id="dc" type="number" step="1" placeholder="None"></label>
       </div>
-      <div id="track" aria-hidden="true"></div>
-      <div class="outcome">
+      <div id="sides" role="radiogroup" aria-label="Die"></div>
+      <div class="stage">
+        <div id="burst" aria-hidden="true"></div>
+        <div id="dice-row" aria-hidden="true"></div>
         <button class="primary" id="roll">Roll</button>
         <div id="result" aria-live="polite"></div>
       </div>
     </form>
     <div id="action-table"></div>
+    </div>
+    </div>
+  </section>
+
+  <section data-tab="initiative" hidden>
+    <h2>Initiative</h2>
+    <p id="finished" class="good" role="status" hidden></p>
+    <p class="hint">Everyone who acts this Round, one name per line. Type temporary participants straight into the list, and delete a line to leave someone out. The list is kept for the next Round.</p>
+    <label class="short">Round <input id="round" type="number" min="1" step="1" placeholder="1, 2, 3…"></label>
+    <div class="field">
+      <label for="initiative-names">Participants</label>
+      <textarea id="initiative-names" spellcheck="false"></textarea>
+    </div>
+    <div class="actions">
+      <button class="primary" id="roll-initiative">Roll initiative</button>
+      <button id="add-roster">Add everyone from the roster</button>
+    </div>
+    <p id="initiative-error" class="error" role="alert"></p>
+    <div id="initiative-result" aria-live="polite"></div>
   </section>
 
   <section data-tab="notables" hidden>

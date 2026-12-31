@@ -8,12 +8,59 @@ export const modeLabel = (extra) => {
 };
 export const keep = (values, extra) => (diceMode(extra).worst ? Math.min(...values) : Math.max(...values));
 
-// Chance that the kept die plus `mod` meets the DC.
-export function chance(sides, extra, mod, dc) {
-  const p = Math.min(1, Math.max(0, (sides + 1 - (dc - mod)) / sides));
-  const { count, worst } = diceMode(extra);
-  return worst ? p ** count : 1 - (1 - p) ** count;
+// Works out which die counts.
+// On d100 with Best of dice, each Nat 1 cancels one of the highest other dice: 1, 70, 90 gives 70. If that
+// leaves only Nat 1s, the result is a Nat 1. When the dice are nothing but Nat 1s and Nat 100s in equal
+// numbers, no die counts and it's a critical paradox.
+export function resolve(values, extra, sides) {
+  const ones = values.filter((v) => v === 1).length, hundreds = values.filter((v) => v === 100).length;
+  if (sides === 100 && ones && ones === hundreds && ones + hundreds === values.length) {
+    return { paradox: true, kept: null, keptIndex: -1, cancelled: values.map((_, i) => i) };
+  }
+  const cancels = sides === 100 && !diceMode(extra).worst ? ones : 0;
+  const cancelled = values.map((_, i) => i).filter((i) => values[i] !== 1)
+    .sort((a, b) => values[b] - values[a]).slice(0, cancels);
+  const kept = keep(values.filter((_, i) => !cancelled.includes(i)), extra);
+  return { paradox: false, kept, keptIndex: values.findIndex((v, i) => v === kept && !cancelled.includes(i)), cancelled };
 }
+
+const choose = (n, k) => { let c = 1; for (let i = 1; i <= k; i++) c = (c * (n - k + i)) / i; return c; };
+
+// Exact odds of resolve(): p[v] is the chance that v counts.
+export function distribution(sides, extra) {
+  const { count: n, worst } = diceMode(extra), p = Array(sides + 1).fill(0);
+  const fill = (atMost, weight, from) => { for (let v = from; v <= sides; v++) p[v] += weight * (atMost(v) - atMost(v - 1)); };
+  let paradox = 0;
+  if (sides !== 100 || worst || n === 1) {
+    fill((v) => (worst ? 1 - (1 - v / sides) ** n : (v / sides) ** n), 1, 1);
+    if (sides === 100 && worst && n % 2 === 0) { paradox = choose(n, n / 2) * 0.01 ** n; p[1] -= paradox; }
+    return { p, paradox };
+  }
+  for (let ones = 0; ones <= n; ones++) {
+    const rest = n - ones, weight = choose(n, ones) * 0.01 ** ones * 0.99 ** rest;
+    if (rest <= ones) { // every other die is cancelled
+      const allHundreds = rest === ones ? (1 / 99) ** rest : 0;
+      paradox += weight * allHundreds;
+      p[1] += weight * (1 - allHundreds);
+    } else { // the highest `ones` of the rest are cancelled, so the next one down counts
+      fill((v) => {
+        const above = (100 - v) / 99;
+        let sum = 0;
+        for (let j = 0; j <= ones; j++) sum += choose(rest, j) * above ** j * (1 - above) ** (rest - j);
+        return sum;
+      }, weight, 2);
+    }
+  }
+  return { p, paradox };
+}
+
+// The DC has to be beaten: matching it fails. On d100, a Nat 1 always fails and a Nat 100 always succeeds.
+export function succeeds(natural, mod, dc, sides) {
+  if (sides === 100 && (natural === 1 || natural === 100)) return natural === 100;
+  return natural + mod > dc;
+}
+export const chance = (sides, extra, mod, dc) =>
+  distribution(sides, extra).p.reduce((sum, c, v) => (v && succeeds(v, mod, dc, sides) ? sum + c : sum), 0);
 
 export function expFor(natural, total) {
   if (natural === 1 || natural === 100) return 100;
@@ -49,12 +96,11 @@ export function outcomeText(rows, index) {
   return base ? `${text}\n(${base}: ${rows.find(([r]) => r === base)[1]})` : text;
 }
 
-// Chance of landing on each row.
+// Chance of landing on each row, and of a critical paradox, which has no row.
 export function rowChances(rows, extra, mod) {
-  const { count, worst } = diceMode(extra), out = rows.map(() => 0);
-  const atMost = (n) => (worst ? 1 - (1 - n / 100) ** count : (n / 100) ** count);
-  for (let n = 1; n <= 100; n++) out[outcomeRow(rows, n, n + mod)] += atMost(n) - atMost(n - 1);
-  return out;
+  const { p, paradox } = distribution(100, extra), chances = rows.map(() => 0);
+  for (let v = 1; v <= 100; v++) chances[outcomeRow(rows, v, v + mod)] += p[v];
+  return { chances, paradox };
 }
 
 // ---- Notables ----
